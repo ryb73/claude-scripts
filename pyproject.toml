@@ -15,6 +15,10 @@ claude-plan = "claude_scripts.plan:main"
 requires = ["uv_build>=0.12.4,<0.13.0"]
 build-backend = "uv_build"
 
+[tool.uv]
+exclude-newer = "7 days"
+required-version = ">=0.11.8"
+
 [tool.pyrefly]
 project-includes = ["**/*.py*", "**/*.ipynb"]
 search-path = ["src", "."]
