@@ -65,7 +65,6 @@ async def test_run_planning_query_writes_a_plan_file(tmp_path: Path):
     config_dir = tmp_path / "claude-config"
     plan_file_path = await run_planning_query(
         "Write a one-sentence plan for a trivial change.",
-        pretty=False,
         env={"CLAUDE_CONFIG_DIR": str(config_dir)},
     )
 
@@ -80,14 +79,12 @@ async def test_run_filename_query_copies_plan_into_docs_plans(tmp_path: Path):
 
     plan_file_path = await run_planning_query(
         "Write a one-sentence plan for a trivial change.",
-        pretty=False,
         env={"CLAUDE_CONFIG_DIR": str(config_dir)},
     )
 
     await run_filename_query(
         plan_file_path,
         repo_dir,
-        pretty=False,
         env={"CLAUDE_CONFIG_DIR": str(config_dir)},
     )
 

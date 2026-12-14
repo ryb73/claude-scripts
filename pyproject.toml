@@ -5,11 +5,15 @@ description = "Add your description here"
 readme = "README.md"
 authors = [{ name = "Ryan", email = "rpbiwer@gmail.com" }]
 requires-python = ">=3.12"
-dependencies = ["claude-agent-sdk>=0.2.139"]
+dependencies = [
+    "claude-agent-sdk>=0.2.139",
+    "pydantic>=2.13.4",
+]
 
 [project.scripts]
 claude-scripts = "claude_scripts:main"
 claude-plan = "claude_scripts.plan:main"
+claude-pretty = "claude_scripts.pretty:main"
 
 [build-system]
 requires = ["uv_build>=0.12.4,<0.13.0"]
@@ -36,4 +40,5 @@ dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.24.0",
     "ruff>=0.16.3",
+    "syrupy>=7.0.4",
 ]

@@ -22,8 +22,13 @@ def test_serialize_message_wraps_assistant_message_in_envelope():
     assert parsed["type"] == "AssistantMessage"
     assert parsed["message"]["model"] == "claude-sonnet-5"
     assert parsed["message"]["content"] == [
-        {"text": "hello"},
-        {"id": "tool-1", "name": "Read", "input": {"file_path": "/x"}},
+        {"type": "TextBlock", "text": "hello"},
+        {
+            "type": "ToolUseBlock",
+            "id": "tool-1",
+            "name": "Read",
+            "input": {"file_path": "/x"},
+        },
     ]
 
 

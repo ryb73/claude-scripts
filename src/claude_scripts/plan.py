@@ -12,7 +12,6 @@ from claude_agent_sdk import (
     query,
 )
 
-from claude_scripts.rendering import render_message_pretty
 from claude_scripts.serialization import QueryName, serialize_message
 
 PLANNING_ALLOWED_TOOLS = [
@@ -74,20 +73,15 @@ def update_plan_file_path(current: Path | None, message: Message) -> Path | None
     return current
 
 
-def _print_message(message: Message, *, pretty: bool, query: QueryName) -> None:
-    if pretty:
-        render_message_pretty(message)
-    else:
-        print(serialize_message(message, query=query))
+def _print_message(message: Message, *, query: QueryName) -> None:
+    print(serialize_message(message, query=query))
 
 
 def _print_stderr(line: str) -> None:
     print(line, file=sys.stderr)
 
 
-async def run_planning_query(
-    prompt: str, *, pretty: bool, env: dict[str, str] | None = None
-) -> Path:
+async def run_planning_query(prompt: str, *, env: dict[str, str] | None = None) -> Path:
     plan_file_path: Path | None = None
     options = ClaudeAgentOptions(
         allowed_tools=PLANNING_ALLOWED_TOOLS,
@@ -101,7 +95,7 @@ async def run_planning_query(
         stderr=_print_stderr,
     )
     async for message in query(prompt=prompt, options=options):
-        _print_message(message, pretty=pretty, query="plan")
+        _print_message(message, query="plan")
         plan_file_path = update_plan_file_path(plan_file_path, message)
 
     if plan_file_path is None:
@@ -111,7 +105,7 @@ async def run_planning_query(
 
 
 async def run_filename_query(
-    plan_file_path: Path, cwd: Path, *, pretty: bool, env: dict[str, str] | None = None
+    plan_file_path: Path, cwd: Path, *, env: dict[str, str] | None = None
 ) -> None:
     """Have Claude pick a destination under docs/plans/ and copy the plan there.
 
@@ -145,13 +139,12 @@ async def run_filename_query(
         stderr=_print_stderr,
     )
     async for message in query(prompt=prompt, options=options):
-        _print_message(message, pretty=pretty, query="filename")
+        _print_message(message, query="filename")
 
 
 async def amain(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="claude-plan")
     parser.add_argument("prompt")
-    parser.add_argument("--pretty", action="store_true")
     parser.add_argument(
         "--dangerous",
         action="store_true",
@@ -173,8 +166,8 @@ async def amain(argv: list[str]) -> int:
         )
         return 1
 
-    plan_file_path = await run_planning_query(args.prompt, pretty=args.pretty)
-    await run_filename_query(plan_file_path, Path.cwd(), pretty=args.pretty)
+    plan_file_path = await run_planning_query(args.prompt)
+    await run_filename_query(plan_file_path, Path.cwd())
     return 0
 
 
