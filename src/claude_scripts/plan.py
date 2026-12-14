@@ -13,6 +13,7 @@ from claude_agent_sdk import (
 )
 
 from claude_scripts.rendering import render_message_pretty
+from claude_scripts.serialization import QueryName, serialize_message
 
 PLANNING_ALLOWED_TOOLS = [
     "Read",
@@ -73,11 +74,11 @@ def update_plan_file_path(current: Path | None, message: Message) -> Path | None
     return current
 
 
-def _print_message(message: Message, *, pretty: bool) -> None:
+def _print_message(message: Message, *, pretty: bool, query: QueryName) -> None:
     if pretty:
         render_message_pretty(message)
     else:
-        print(repr(message))
+        print(serialize_message(message, query=query))
 
 
 def _print_stderr(line: str) -> None:
@@ -100,7 +101,7 @@ async def run_planning_query(
         stderr=_print_stderr,
     )
     async for message in query(prompt=prompt, options=options):
-        _print_message(message, pretty=pretty)
+        _print_message(message, pretty=pretty, query="plan")
         plan_file_path = update_plan_file_path(plan_file_path, message)
 
     if plan_file_path is None:
@@ -144,7 +145,7 @@ async def run_filename_query(
         stderr=_print_stderr,
     )
     async for message in query(prompt=prompt, options=options):
-        _print_message(message, pretty=pretty)
+        _print_message(message, pretty=pretty, query="filename")
 
 
 async def amain(argv: list[str]) -> int:
