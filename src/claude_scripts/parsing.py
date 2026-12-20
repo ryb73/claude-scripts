@@ -1,8 +1,10 @@
 import dataclasses
 import functools
-from typing import Any
+from typing import Any, Literal
 
 import claude_agent_sdk.types as sdk_types
+from claude_agent_sdk._errors import MessageParseError
+from claude_agent_sdk._internal.message_parser import parse_message
 from pydantic import ConfigDict, TypeAdapter
 
 _DATACLASSES: dict[str, type] = {
@@ -49,6 +51,45 @@ def _revive(value: object) -> object:
 
 class RecordError(ValueError):
     """A record is structurally not a serialized SDK message."""
+
+
+RecordFormat = Literal["envelope", "cli"]
+
+
+def detect_format(record: object) -> RecordFormat:
+    """Guess whether a record is a `claude-plan` envelope or raw CLI stream-json.
+
+    Envelopes carry a `query` key and an SDK class name as `type`; CLI records
+    have a lowercase `type` such as `assistant` or `rate_limit_event`.
+
+    Anything that isn't recognizably CLI output is treated as an envelope, so
+    the envelope parser reports the error for malformed input.
+    """
+    if not isinstance(record, dict):
+        return "envelope"
+    tag = record.get("type")
+    is_envelope = "query" in record or tag in _DATACLASSES
+    return "cli" if isinstance(tag, str) and not is_envelope else "envelope"
+
+
+def parse_cli_record(record: object) -> object | None:
+    """Parse a record from `claude -p --output-format stream-json` into an SDK object.
+
+    Delegates to the SDK's own parser. Returns `None` for message types the
+    SDK doesn't recognize (forward compatibility); the caller should skip them.
+    Raises `RecordError` if the record is malformed.
+    """
+    if not isinstance(record, dict):
+        msg = "record is not a JSON object"
+        raise RecordError(msg)
+    if "query" in record:
+        msg = "record looks like a claude-plan envelope, not CLI output"
+        raise RecordError(msg)
+    try:
+        return parse_message(record)
+    except MessageParseError as e:
+        msg = f"invalid CLI record: {e}"
+        raise RecordError(msg) from e
 
 
 def parse_record(record: object) -> object:

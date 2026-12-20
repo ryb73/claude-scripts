@@ -5,6 +5,9 @@ from typing import assert_never
 from claude_agent_sdk import (
     AssistantMessage,
     ContentBlock,
+    ConversationResetMessage,
+    HookEventMessage,
+    RateLimitEvent,
     ResultMessage,
     ServerToolResultBlock,
     ServerToolUseBlock,
@@ -370,6 +373,12 @@ def _render_system_message(message: SystemMessage, state: RenderState) -> None:
                     tokens = data.get("estimated_tokens")
                     if isinstance(tokens, int):
                         state.thinking_tokens = tokens
+                case "vcs_state_changed":
+                    _emit([f"⎇ {_as_str(data.get('kind')) or 'vcs state changed'}"], 0)
+                case "code_change_published":
+                    action = _as_str(data.get("action"))
+                    text = f"⎇ {action} {_as_str(data.get('url'))}"
+                    _emit([text.strip()], 0, blank_after=True)
                 case _:
                     _emit([str(message)], 0, blank_after=True)
 
@@ -454,6 +463,16 @@ def render_message_pretty(message: object, state: RenderState | None = None) -> 
 
         case SystemMessage():
             _render_system_message(message, state)
+
+        case RateLimitEvent(rate_limit_info=info):
+            fields = [info.status, info.rate_limit_type]
+            _emit([f"Rate limit: {render_fields(fields)}"], 0)
+
+        case HookEventMessage(subtype=subtype, hook_event_name=name):
+            _emit([f"Hook: {render_fields([subtype, name])}"], 0)
+
+        case ConversationResetMessage():
+            _emit(["Conversation reset"], 0, blank_after=True)
 
         case _:
             _emit([str(message)], 0, blank_after=True)

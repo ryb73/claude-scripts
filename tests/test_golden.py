@@ -9,12 +9,18 @@ _FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.mark.parametrize(
-    "fixture", ["plan-run.jsonl", "over-budget.jsonl", "exit-plan-mode-error.jsonl"]
+    "fixture",
+    [
+        "plan-run.jsonl",
+        "over-budget.jsonl",
+        "exit-plan-mode-error.jsonl",
+        "cli-stream-run.jsonl",
+    ],
 )
 def test_golden_capture_parses_and_renders_unchanged(
     fixture: str, capsys: pytest.CaptureFixture[str], snapshot: SnapshotAssertion
 ):
-    """A real `claude-plan` capture must validate against the SDK and render stably.
+    """A real `claude-plan` or `claude -p` capture must parse and render stably.
 
     A validation failure here means the SDK's types drifted from the JSONL
     contract. A snapshot mismatch means the renderer's output changed; if that
