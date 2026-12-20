@@ -14,6 +14,7 @@ from claude_agent_sdk import (
 )
 
 from claude_scripts.pretty import main
+from claude_scripts.rendering import RenderState, render_message_pretty
 from claude_scripts.serialization import serialize_message
 
 
@@ -142,3 +143,17 @@ def test_pretty_reports_unknown_record_types(
     assert exit_info.value.code == 1
     assert captured.out == raw + "\n"
     assert "unknown record type 'BrandNewMessage'" in captured.err
+
+
+def test_pretty_tallies_usage_once_per_message_id(capsys: pytest.CaptureFixture[str]):
+    usage = {"cache_creation_input_tokens": 1500, "cache_read_input_tokens": 500}
+    state = RenderState()
+    for block in (TextBlock(text="a"), TextBlock(text="b")):
+        render_message_pretty(
+            AssistantMessage(content=[block], model="m", usage=usage, message_id="m1"),
+            state,
+        )
+
+    out = capsys.readouterr().out
+    assert out.count("Σ") == 1
+    assert "Σ 1.5k cache-write · 500 cache-read (so far)" in out

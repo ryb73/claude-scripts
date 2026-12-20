@@ -47,6 +47,14 @@ class RenderState:
     tasks: dict[str, str] = dataclasses.field(default_factory=dict)
     # Latest cumulative `thinking_tokens` estimate for the thought in flight.
     thinking_tokens: int = 0
+    # message_ids already tallied: one API response is split into several
+    # AssistantMessages (one per content block) that repeat the same usage.
+    seen_message_ids: set[str] = dataclasses.field(default_factory=set)
+    # Running input-side totals. Output tokens are deliberately not tracked:
+    # per-message `output_tokens` is a streaming-start placeholder.
+    input_tokens: int = 0
+    cache_write_tokens: int = 0
+    cache_read_tokens: int = 0
 
 
 def render_fields(fields: Iterable[object]):
@@ -104,6 +112,53 @@ def _format_tokens(count: object) -> str:
     if count >= 1000:
         return f"{count / 1000:.1f}k tokens"
     return f"{count} tokens"
+
+
+def _short_count(count: int) -> str:
+    return f"{count / 1000:.1f}k" if count >= 1000 else str(count)
+
+
+def _tally_usage(message: AssistantMessage, state: RenderState) -> str | None:
+    """Add a new API turn's usage to the running totals; return the tally line."""
+    usage = message.usage
+    message_id = message.message_id
+    if not usage or not message_id or message_id in state.seen_message_ids:
+        return None
+    state.seen_message_ids.add(message_id)
+    state.input_tokens += usage.get("input_tokens") or 0
+    state.cache_write_tokens += usage.get("cache_creation_input_tokens") or 0
+    state.cache_read_tokens += usage.get("cache_read_input_tokens") or 0
+    return (
+        f"Σ {_short_count(state.cache_write_tokens)} cache-write · "
+        f"{_short_count(state.cache_read_tokens)} cache-read (so far)"
+    )
+
+
+def _render_result_cost(message: ResultMessage) -> str | None:
+    """Final authoritative totals; `usage` is last-turn only, so sum `model_usage`."""
+    models = [m for m in (message.model_usage or {}).values() if isinstance(m, dict)]
+
+    def total(key: str) -> int:
+        return sum(m.get(key) or 0 for m in models)
+
+    parts = []
+    if message.total_cost_usd is not None:
+        parts.append(f"${message.total_cost_usd:.2f}")
+    if models:
+        output = _short_count(total("outputTokens"))
+        thinking = (
+            (message.usage or {})
+            .get("output_tokens_details", {})
+            .get("thinking_tokens")
+        )
+        if isinstance(thinking, int):
+            output += f" ({_short_count(thinking)} thinking, last turn)"
+        parts += [
+            f"{output} output",
+            f"{_short_count(total('cacheCreationInputTokens'))} cache-write",
+            f"{_short_count(total('cacheReadInputTokens'))} cache-read",
+        ]
+    return "Cost: " + " · ".join(parts) if parts else None
 
 
 def _format_seconds(ms: object) -> str:
@@ -348,7 +403,10 @@ def render_message_pretty(message: object, state: RenderState | None = None) -> 
                 api_error_status,
                 terminal_reason,
             ]
-            _emit(["Result: " + render_fields(fields)], 0, blank_after=True)
+            lines = ["Result: " + render_fields(fields)]
+            if cost := _render_result_cost(message):
+                lines.append(cost)
+            _emit(lines, 0, blank_after=True)
 
         case AssistantMessage(
             content=content,
@@ -365,6 +423,8 @@ def render_message_pretty(message: object, state: RenderState | None = None) -> 
             notable_stop = stop_reason not in (None, "end_turn", "tool_use")
             if trailer := render_fields([error, stop_reason if notable_stop else None]):
                 lines.append(trailer)
+            if tally := _tally_usage(message, state):
+                lines.append(tally)
             _emit(lines, depth, blank_after=depth == 0)
 
         case UserMessage(
