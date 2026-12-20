@@ -8,7 +8,9 @@ from claude_scripts.pretty import main
 _FIXTURES = Path(__file__).parent / "fixtures"
 
 
-@pytest.mark.parametrize("fixture", ["plan-run.jsonl", "over-budget.jsonl"])
+@pytest.mark.parametrize(
+    "fixture", ["plan-run.jsonl", "over-budget.jsonl", "exit-plan-mode-error.jsonl"]
+)
 def test_golden_capture_parses_and_renders_unchanged(
     fixture: str, capsys: pytest.CaptureFixture[str], snapshot: SnapshotAssertion
 ):

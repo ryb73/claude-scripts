@@ -1,4 +1,213 @@
 # serializer version: 1
+# name: test_golden_capture_parses_and_renders_unchanged[exit-plan-mode-error.jsonl]
+  '''
+  Session: claude-sonnet-5-5//home/runner/work/gulk-py/gulk-py/work/plan/8 tools
+  
+  Assistant: Thinking...
+  Σ 15.8k cache-write · 0 cache-read (so far)
+  
+  → Read: /home/runner/work/gulk-py/gulk-py/work/packages/gulk-lib/src/gulk_lib/apply_event.py
+  
+  ← Read ok
+      105 lines
+  
+  → Read: /home/runner/work/gulk-py/gulk-py/work/packages/gulk-lib/src/gulk_lib/legal_actions.py
+  
+  ← Read ok
+      109 lines
+  
+  → Grep: legal_cards|get_legal_cards|IllegalMove in /home/runner/work/gulk-py/gulk-py/work
+  
+  ← Grep ok
+      0 files
+  
+  → Read: /home/runner/work/gulk-py/gulk-py/work/scripts/random_game.py
+  Σ 20.6k cache-write · 15.8k cache-read (so far)
+  
+  ← Read ok
+      233 lines
+  
+  → Glob: packages/gulk-lib/tests/*.py in /home/runner/work/gulk-py/gulk-py/work
+  
+  ← Glob ok
+      6 files
+      packages/gulk-lib/tests/factories.py
+      packages/gulk-lib/tests/test_apply_event.py
+      packages/gulk-lib/tests/test_determine_trick_winner.py
+      packages/gulk-lib/tests/test_scoring.py
+      packages/gulk-lib/tests/test_codec.py
+      ... (1 more files)
+  
+  → Grep: PlayCard|apply_event in /home/runner/work/gulk-py/gulk-py/work/packages/gulk-lib/tests
+  
+  ← Grep ok
+      8 files
+      packages/gulk-lib/tests/test_codec.py
+      packages/gulk-lib/tests/test_legal_actions.py
+      packages/gulk-lib/tests/integration/__inline_snapshot__/test_integration/test_random_game/random_game.txt
+      packages/gulk-lib/tests/integration/history.py
+      packages/gulk-lib/tests/integration/test_integration.py
+      ... (3 more files)
+  
+  Assistant: Thinking... (251 tokens)
+  Σ 25.3k cache-write · 36.3k cache-read (so far)
+  
+  → Grep: PlayCard|make_play_card|pytest.raises|^def test_ in /home/runner/work/gulk-py/gulk-py/work/packages/gulk-lib/tests/test_apply_event.py
+  
+  ← Grep ok
+      0 files
+  
+  → Grep: PlayCard|make_play_card|legal in /home/runner/work/gulk-py/gulk-py/work/packages/gulk-lib/tests/integration
+  
+  ← Grep ok
+      0 files
+  
+  → Bash: $ ls packages/gulk-lib/src/gulk_lib && grep -rn "Error\|Exception" packages/gulk-lib/src | head -20
+  
+  ← Bash ok
+      __init__.py
+      apply_event.py
+      build_deck.py
+      ... (16 more lines, 21 total)
+      packages/gulk-lib/src/gulk_lib/codec.py:51:                raise msgspec.ValidationError(msg)
+      packages/gulk-lib/src/gulk_lib/codec.py:54:                raise msgspec.ValidationError(msg)
+  
+  Assistant: Thinking... (349 tokens)
+  Σ 28.7k cache-write · 61.6k cache-read (so far)
+  
+  → Read: /home/runner/work/gulk-py/gulk-py/work/packages/gulk-lib/tests/test_apply_event.py (offset=445, limit=200)
+  
+  ← Read ok
+      191 lines
+  
+  Assistant: Thinking... (452 tokens)
+  Σ 32.0k cache-write · 90.3k cache-read (so far)
+  
+  → Write: /home/runner/.claude/plans/create-a-plan-to-cheeky-spindle.md (44 lines)
+  
+  ← Write ok
+  
+  → ExitPlanMode: {'plan': 'Plan written to /home/runner/.claude/plans/create-...(516)'}
+  
+  ← ExitPlanMode ERROR
+      <tool_use_error>Error: No such tool available: ExitPlanMode. ExitPlanMode is disabled for this session, in subagents as well as here.</tool_use_error>
+  
+  Assistant: ## Plan for issue #3: enforce follow-suit in `apply_event`
+  
+  I haven't changed any code. The full plan is in `/home/runner/.claude/plans/create-a-plan-to-cheeky-spindle.md`.
+  
+  **Context**
+  - The dependency (#2) is done. `get_legal_cards(hand, current_trick)` exists in `gulk_lib/legal_actions.py`.
+  - `hand` and `current_trick` are already in scope at the TODO in `apply_event.py:68`.
+  - Per your reply on 12-19, the check will raise a real exception, not a bare `assert`.
+  - The integration test has no random-play loop, so there's no local copy there to replace. It replays a hardcoded event list. Only `scripts/random_game.py` has its own copy of the logic.
+  
+  **Changes**
+  1. **New exception.** Add `IllegalPlayError(ValueError)` to `legal_actions.py`. `ValueError` matches the other errors in the library. The docstring will say `gulk-server` must validate first and translate this into a wire error.
+  2. **`apply_event.py`, `PlayCard` branch.** Remove the TODO. After the card is found in the hand and before `hand.remove`, raise `IllegalPlayError` if the card isn't in `get_legal_cards(hand, current_trick)`. State isn't changed on failure. The existing "card not in hand" assert stays as it is, because its test expects `AssertionError`.
+  3. **`scripts/random_game.py`.** Delete the local `legal_cards`, import `get_legal_cards`, and drop the imports that become unused.
+  4. **New tests in `test_apply_event.py`:**
+     - A wrong-suit play raises `IllegalPlayError`, and the hand and trick are unchanged.
+     - An off-suit card is allowed when the player has none of the led suit.
+     - A Joker is allowed when the player holds the led suit.
+     - Any card is allowed after a led Joker.
+  
+  **Verification**
+  - Run `make test`, `make check` and `make coverage` in `packages/gulk-lib`. `test_random_game` must pass unchanged.
+  - Run `scripts/random_game.py` with a few seeds. Each should finish a full game without raising `IllegalPlayError`.
+  
+  **Decision for you:** the plan leaves the "card not in hand" assert as is, which keeps this change small. When `gulk-server` arrives it will have to handle `AssertionError` for that case and `IllegalPlayError` for illegal plays. If you'd like both to raise a named exception now, say so and I'll add it to the plan.
+  
+  `ExitPlanMode` isn't available in this session, so I couldn't submit the plan for approval that way.
+  Σ 34.3k cache-write · 122.3k cache-read (so far)
+  
+  Result: success/False/end_turn/## Plan for issue #3: enforce follow-suit in `apply_event`
+  
+  I haven't changed any code. The full plan is in `/home/runner/.claude/plans/create-a-plan-to-cheeky-spindle.md`.
+  
+  **Context**
+  - The dependency (#2) is done. `get_legal_cards(hand, current_trick)` exists in `gulk_lib/legal_actions.py`.
+  - `hand` and `current_trick` are already in scope at the TODO in `apply_event.py:68`.
+  - Per your reply on 12-19, the check will raise a real exception, not a bare `assert`.
+  - The integration test has no random-play loop, so there's no local copy there to replace. It replays a hardcoded event list. Only `scripts/random_game.py` has its own copy of the logic.
+  
+  **Changes**
+  1. **New exception.** Add `IllegalPlayError(ValueError)` to `legal_actions.py`. `ValueError` matches the other errors in the library. The docstring will say `gulk-server` must validate first and translate this into a wire error.
+  2. **`apply_event.py`, `PlayCard` branch.** Remove the TODO. After the card is found in the hand and before `hand.remove`, raise `IllegalPlayError` if the card isn't in `get_legal_cards(hand, current_trick)`. State isn't changed on failure. The existing "card not in hand" assert stays as it is, because its test expects `AssertionError`.
+  3. **`scripts/random_game.py`.** Delete the local `legal_cards`, import `get_legal_cards`, and drop the imports that become unused.
+  4. **New tests in `test_apply_event.py`:**
+     - A wrong-suit play raises `IllegalPlayError`, and the hand and trick are unchanged.
+     - An off-suit card is allowed when the player has none of the led suit.
+     - A Joker is allowed when the player holds the led suit.
+     - Any card is allowed after a led Joker.
+  
+  **Verification**
+  - Run `make test`, `make check` and `make coverage` in `packages/gulk-lib`. `test_random_game` must pass unchanged.
+  - Run `scripts/random_game.py` with a few seeds. Each should finish a full game without raising `IllegalPlayError`.
+  
+  **Decision for you:** the plan leaves the "card not in hand" assert as is, which keeps this change small. When `gulk-server` arrives it will have to handle `AssertionError` for that case and `IllegalPlayError` for illegal plays. If you'd like both to raise a named exception now, say so and I'll add it to the plan.
+  
+  `ExitPlanMode` isn't available in this session, so I couldn't submit the plan for approval that way./completed
+  Cost: $0.23 · 4.5k (647 thinking, last turn) output · 34.3k cache-write · 122.3k cache-read
+  
+  Session: claude-haiku-5-5//home/runner/work/gulk-py/gulk-py/work/bypassPermissions/5 tools
+  
+  → Bash: $ cat /home/runner/.claude/plans/create-a-plan-to-cheeky-spindle.md; echo "---"; ls -la docs/plans/ 2>&1
+      # Read plan file and list docs/plans directory
+  Σ 42.5k cache-write · 122.3k cache-read (so far)
+  
+  ← Bash ok
+      # Plan: enforce follow-suit in `apply_event` (issue #3)
+      
+      ## Context
+      ... (46 more lines, 51 total)
+      drwxrwxr-x 2 runner runner  4096 Dec 20 00:49 completed
+      -rw-rw-r-- 1 runner runner 11059 Dec 20 00:49 playable-ui.md
+  
+  Assistant: Thinking... (244 tokens)
+  Σ 44.2k cache-write · 130.5k cache-read (so far)
+  
+  → Bash: $ ls -la docs/plans/completed/; git log --oneline -5 -- docs/plans 2>&1
+      # List completed plans and recent plan history
+  
+  ← Bash ok
+      total 80
+      drwxrwxr-x 2 runner runner  4096 Dec 20 00:49 .
+      drwxrwxr-x 3 runner runner  4096 Dec 20 00:49 ..
+      ... (8 more lines, 13 total)
+      33a47ed Plan: reword COVERAGE_MIN reminder
+      1cf12f0 Plan: account for legal_actions.py from #38
+  
+  Assistant: Thinking... (252 tokens)
+  Σ 45.0k cache-write · 140.3k cache-read (so far)
+  
+  Assistant: The convention in `docs/plans/` is `YYYY-MM-DD-kebab-slug.md`, which most files follow. I'll use today's date (2026-12-20) and a slug from the title. The plan is still active, so it goes in `docs/plans/` and not `completed/`.
+  
+  → Bash: $ cp /home/runner/.claude/plans/create-a-plan-to-cheeky-spindle.md docs/plans/2026-12-20-enforce-follow-suit.md && ls -la docs/plans/2026-12-20-enforce-follow-suit.md && cmp /home/runner/.claude/plans/create-a-plan-to-cheeky-spindle.md docs/plans/2026-12-20-enforce-follow-suit.md && echo "identical" && ls -la /home/runner/.claude/plans/create-a-plan-to-cheeky-spindle.md
+      # Copy plan into docs/plans and verify contents match
+  
+  ← Bash ok
+      -rw-rw-r-- 1 runner runner 3476 Dec 20 00:50 docs/plans/2026-12-20-enforce-follow-suit.md
+      identical
+      -rw-rw-r-- 1 runner runner 3476 Dec 20 00:50 /home/runner/.claude/plans/create-a-plan-to-cheeky-spindle.md
+  
+  Assistant: I copied the plan to `docs/plans/2026-12-20-enforce-follow-suit.md`. The copy is byte-identical to the original, and the original at `/home/runner/.claude/plans/create-a-plan-to-cheeky-spindle.md` is untouched.
+  
+  I chose the name from the existing files in `docs/plans/`. Most use a `YYYY-MM-DD-kebab-slug.md` format, so I used today's date (2026-12-20) and a slug from the title, "enforce follow-suit". The plan is still active, so I left it in `docs/plans/` rather than `docs/plans/completed/`. The directory already existed, so no parent directories were needed.
+  
+  I haven't committed the file.
+  Σ 45.6k cache-write · 151.0k cache-read (so far)
+  
+  Result: success/False/end_turn/I copied the plan to `docs/plans/2026-12-20-enforce-follow-suit.md`. The copy is byte-identical to the original, and the original at `/home/runner/.claude/plans/create-a-plan-to-cheeky-spindle.md` is untouched.
+  
+  I chose the name from the existing files in `docs/plans/`. Most use a `YYYY-MM-DD-kebab-slug.md` format, so I used today's date (2026-12-20) and a slug from the title, "enforce follow-suit". The plan is still active, so I left it in `docs/plans/` rather than `docs/plans/completed/`. The directory already existed, so no parent directories were needed.
+  
+  I haven't committed the file./completed
+  Cost: $0.11 · 1.1k (204 thinking, last turn) output · 11.3k cache-write · 28.6k cache-read
+  
+  
+  '''
+# ---
 # name: test_golden_capture_parses_and_renders_unchanged[over-budget.jsonl]
   '''
   Session: claude-opus-5[1m]//home/runner/work/gulk-py/gulk-py/work/plan/8 tools

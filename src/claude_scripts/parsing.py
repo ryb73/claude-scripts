@@ -34,6 +34,15 @@ def _revive(value: object) -> object:
     tag = value.get("type")
     if isinstance(tag, str) and tag in _DATACLASSES:
         fields = {k: _revive(v) for k, v in value.items() if k != "type"}
+        # The SDK types `tool_use_result` as a dict, but the CLI emits a plain
+        # string for tool errors (e.g. a disabled tool). Validate without it,
+        # then reattach so the renderer still sees the original value.
+        raw_result = fields.get("tool_use_result")
+        if tag == "UserMessage" and isinstance(raw_result, str):
+            del fields["tool_use_result"]
+            message = _get_adapter(tag).validate_python(fields)
+            message.tool_use_result = raw_result  # type: ignore[union-attr,assignment]
+            return message
         return _get_adapter(tag).validate_python(fields)
     return {k: _revive(v) for k, v in value.items()}
 
