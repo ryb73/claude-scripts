@@ -8,8 +8,9 @@ from claude_scripts.pretty import main
 _FIXTURES = Path(__file__).parent / "fixtures"
 
 
+@pytest.mark.parametrize("fixture", ["plan-run.jsonl", "over-budget.jsonl"])
 def test_golden_capture_parses_and_renders_unchanged(
-    capsys: pytest.CaptureFixture[str], snapshot: SnapshotAssertion
+    fixture: str, capsys: pytest.CaptureFixture[str], snapshot: SnapshotAssertion
 ):
     """A real `claude-plan` capture must validate against the SDK and render stably.
 
@@ -18,7 +19,7 @@ def test_golden_capture_parses_and_renders_unchanged(
     is intended, regenerate the snapshot with `uv run pytest --snapshot-update`.
     """
     with pytest.raises(SystemExit) as exit_info:
-        main([str(_FIXTURES / "plan-run.jsonl")])
+        main([str(_FIXTURES / fixture)])
 
     captured = capsys.readouterr()
     assert captured.err == ""
