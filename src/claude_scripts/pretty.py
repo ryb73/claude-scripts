@@ -5,10 +5,10 @@ from pathlib import Path
 from typing import TextIO
 
 from claude_scripts.parsing import parse_record
-from claude_scripts.rendering import render_message_pretty
+from claude_scripts.rendering import RenderConfig, RenderState, render_message_pretty
 
 
-def render_lines(lines: TextIO) -> int:
+def render_lines(lines: TextIO, config: RenderConfig | None = None) -> int:
     """Render each JSONL record from `lines`, returning the number that failed.
 
     Lines that aren't JSON (e.g. a container build preamble) are echoed to
@@ -18,6 +18,7 @@ def render_lines(lines: TextIO) -> int:
     to stdout, so nothing is lost.
     """
     failures = 0
+    state = RenderState(config=config or RenderConfig())
     for line in lines:
         stripped = line.strip()
         if not stripped:
@@ -36,18 +37,34 @@ def render_lines(lines: TextIO) -> int:
             print(f"claude-pretty: invalid record: {e}", file=sys.stderr)
             print(stripped)
             continue
-        render_message_pretty(message)
+        render_message_pretty(message, state)
     return failures
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="claude-pretty")
     parser.add_argument("file", nargs="?", default="-")
+    parser.add_argument(
+        "--max-bash-output-lines",
+        type=int,
+        default=RenderConfig.max_bash_output_lines,
+        help="lines of Bash stdout/stderr to show per result (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--max-file-results",
+        type=int,
+        default=RenderConfig.max_file_results,
+        help="Grep/Glob results to show per call (default: %(default)s)",
+    )
     args = parser.parse_args(argv)
+    config = RenderConfig(
+        max_bash_output_lines=args.max_bash_output_lines,
+        max_file_results=args.max_file_results,
+    )
 
     if args.file == "-":
-        failures = render_lines(sys.stdin)
+        failures = render_lines(sys.stdin, config)
     else:
         with Path(args.file).open() as f:
-            failures = render_lines(f)
+            failures = render_lines(f, config)
     sys.exit(1 if failures else 0)

@@ -58,11 +58,10 @@ def test_pretty_renders_serialized_messages_and_echoes_non_json_to_stderr(
     assert captured.out == (
         "Assistant: Thinking... hmm 💭\n"
         "Assistant: hello\n"
-        "Assistant: ToolUse: Read/t1/{'file_path': '/x'}\n"
+        "→ Read: /x\n"
         "\n"
-        "\n"
-        "UserMessage: ToolResult: t1/False/ok\n"
-        "\n"
+        "← Read ok\n"
+        "    1 lines\n"
         "\n"
         "Result: success/False/done\n"
         "\n"
@@ -73,8 +72,7 @@ def test_pretty_distinguishes_server_tool_blocks(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ):
     message = AssistantMessage(
-        content=[ServerToolUseBlock(id="s1", name="web_search", input={})],
-        model="m",
+        content=[ServerToolUseBlock(id="s1", name="web_search", input={})], model="m"
     )
     path = tmp_path / "run.jsonl"
     path.write_text(serialize_message(message, query="plan") + "\n")
@@ -93,8 +91,7 @@ def test_pretty_reports_records_that_do_not_match_the_sdk_types(
 ):
     record = json.loads(
         serialize_message(
-            AssistantMessage(content=[TextBlock(text="hello")], model="m"),
-            query="plan",
+            AssistantMessage(content=[TextBlock(text="hello")], model="m"), query="plan"
         )
     )
     record["message"]["content"][0]["new_upstream_field"] = 1

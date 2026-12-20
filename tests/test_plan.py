@@ -83,9 +83,7 @@ async def test_run_filename_query_copies_plan_into_docs_plans(tmp_path: Path):
     )
 
     await run_filename_query(
-        plan_file_path,
-        repo_dir,
-        env={"CLAUDE_CONFIG_DIR": str(config_dir)},
+        plan_file_path, repo_dir, env={"CLAUDE_CONFIG_DIR": str(config_dir)}
     )
 
     copies = list(repo_dir.glob("docs/plans/**/*.md"))
